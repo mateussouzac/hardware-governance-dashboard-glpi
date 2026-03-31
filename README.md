@@ -16,7 +16,7 @@ Em empresas médias e grandes, identificar quais computadores precisam de upgrad
 * **Data Visualization:** Chart.js
 
 ## ⚙️ Como rodar o projeto localmente 
-1. Clone o repositório: `git clone https://github.com/seu-usuario/hardware-dashboard.git`
+1. Clone o repositório: `git clone https://github.com/seu-usuario/hardware-dashboard-glpi.git`
 2. Instale as dependências: `pip install flask requests`
 3. Por padrão, se o sistema não encontrar o arquivo .env com credenciais válidas, ele lerá automaticamente o arquivo dados_falsos.json. Este arquivo simula um parque de máquinas com diferentes cenários (máquinas obsoletas, setores pesados, SO sem suporte) para demonstrar os filtros e gráficos em ação.
 4. Execute o servidor: `python glpi_client.py`

@@ -1,0 +1,8 @@
+# Ignorar arquivos de cache de dados
+cache_hardware.json
+
+# Ignorar variáveis de ambiente
+.env
+
+# Ignorar arquivos de compilação do Python
+__pycache__/

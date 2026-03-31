@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard de Hardware Corporativo</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        /* --- VARIÁVEIS E DEFINIÇÕES GLOBAIS --- */
+        :root {
+            --primary: #00457C;
+            --accent: #00A3E0;
+            --bg-body: #F4F7F6;
+            --text-dark: #2C3E50;
+            --text-light: #FFFFFF;
+            --card-bg: rgba(255, 255, 255, 0.9);
+            
+            --status-bom-bg: rgba(40, 167, 69, 0.1);
+            --status-bom-text: #28A745;
+            --status-ruim-bg: rgba(220, 53, 69, 0.1);
+            --status-ruim-text: #DC3545;
+            --status-alerta-text: #F39C12;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Poppins', sans-serif; background-color: var(--bg-body); color: var(--text-dark); overflow-x: hidden; }
+
+        /* --- CABEÇALHO --- */
+        header { background: linear-gradient(135deg, var(--primary) 0%, #002D51 100%); padding: 15px 40px; display: flex; justify-content: space-between; align-items: center; color: var(--text-light); box-shadow: 0 4px 15px rgba(0,0,0,0.1); position: sticky; top: 0; z-index: 1000; }
+        .header-left { display: flex; align-items: center; gap: 20px; }
+        .logo { height: 45px; width: auto; }
+        header h1 { font-weight: 500; font-size: 1.5rem; letter-spacing: 1px; }
+
+        .btn-sync { background-color: rgba(255,255,255,0.1); color: var(--text-light); border: 1px solid rgba(255,255,255,0.3); padding: 10px 20px; border-radius: 30px; cursor: pointer; font-family: 'Poppins', sans-serif; transition: all 0.3s ease; font-size: 0.9rem; }
+        .btn-sync:hover { background-color: var(--accent); border-color: var(--accent); }
+
+        /* --- ABAS E BARRA DE CONTROLES --- */
+        .tabs-container { background-color: var(--text-light); padding: 15px 40px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); display: flex; gap: 15px; overflow-x: auto; position: sticky; top: 75px; z-index: 999; }
+        .tab-button { background: none; border: none; padding: 10px 25px; font-family: 'Poppins', sans-serif; font-weight: 500; color: var(--primary); cursor: pointer; border-radius: 20px; transition: all 0.3s ease; white-space: nowrap; font-size: 0.95rem; opacity: 0.7; }
+        .tab-button:hover { opacity: 1; background-color: rgba(0,69,124,0.05); }
+        .tab-button.active { background-color: var(--primary); color: var(--text-light); opacity: 1; box-shadow: 0 4px 10px rgba(0,69,124,0.2); }
+        .tab-executiva { background-color: rgba(0, 163, 224, 0.1); border: 1px solid var(--accent); color: var(--primary); font-weight: 600;}
+
+        .controls-bar { padding: 15px 40px; display: flex; gap: 25px; align-items: center; background-color: var(--text-light); border-bottom: 1px solid rgba(0,0,0,0.05); box-shadow: 0 4px 15px rgba(0,0,0,0.02); position: sticky; top: 135px; z-index: 998; }
+        .control-group { display: flex; align-items: center; gap: 10px; }
+        .control-group label { font-size: 0.85rem; color: var(--primary); font-weight: 600; }
+        .control-group select { padding: 8px 15px; border-radius: 20px; border: 1px solid rgba(0, 69, 124, 0.2); color: var(--text-dark); font-family: 'Poppins', sans-serif; font-size: 0.9rem; outline: none; background-color: var(--bg-body); cursor: pointer; transition: all 0.3s ease; }
+
+        /* --- ÁREA PRINCIPAL E CARDS (GLASSMORPHISM) --- */
+        main { padding: 30px 40px; }
+        .loading-container { text-align: center; padding: 50px; color: var(--primary); font-size: 1.2rem; display: none; }
+        .error-message { background-color: var(--status-ruim-bg); color: var(--status-ruim-text); padding: 20px; border-radius: 10px; text-align: center; display: none; margin-bottom: 20px; }
+        .grid-container { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 25px; }
+
+        .card { background: var(--card-bg); backdrop-filter: blur(10px); border-radius: 15px; padding: 25px; border: 1px solid rgba(255,255,255,0.5); box-shadow: 0 8px 32px rgba(31, 38, 135, 0.07); transition: all 0.3s ease; position: relative; display: flex; flex-direction: column; justify-content: space-between; }
+        .card.alerta { border-top: 4px solid var(--status-ruim-text); }
+        .card-sector { position: absolute; top: 15px; right: 15px; background-color: rgba(0,69,124,0.05); color: var(--primary); font-size: 0.7rem; font-weight: 600; padding: 5px 12px; border-radius: 15px; text-transform: uppercase; }
+        .card-header { margin-bottom: 20px; padding-right: 80px; }
+        .computer-name { font-size: 1.1rem; font-weight: 600; color: var(--primary); margin-bottom: 5px; }
+        .user-contact { font-size: 0.9rem; color: #7F8C8D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+        .hardware-list { display: flex; flex-direction: column; gap: 12px; }
+        .hardware-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-radius: 8px; font-size: 0.85rem; }
+        .hardware-info { display: flex; align-items: center; gap: 10px; font-weight: 500; }
+        .hardware-status { font-weight: 600; font-size: 0.75rem; text-transform: uppercase; }
+        .st-bom { background-color: var(--status-bom-bg); color: var(--status-bom-text); }
+        .st-ruim { background-color: var(--status-ruim-bg); color: var(--status-ruim-text); }
+
+        /* --- SESSÃO EXECUTIVA E GRÁFICOS --- */
+        .executiva-wrapper { display: none; flex-direction: column; gap: 30px; }
+
+        .kpi-container { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; }
+        .kpi-card { background: var(--card-bg); padding: 20px; border-radius: 15px; border-left: 5px solid var(--primary); box-shadow: 0 4px 15px rgba(0,0,0,0.05); display: flex; flex-direction: column; gap: 10px; }
+        .kpi-card h3 { font-size: 0.9rem; color: #7F8C8D; text-transform: uppercase; font-weight: 600; margin: 0; }
+        .kpi-card .valor { font-size: 2.2rem; font-weight: 700; color: var(--text-dark); line-height: 1; }
+        .kpi-card .desc { font-size: 0.8rem; font-weight: 500; }
+        
+        .kpi-total { border-color: var(--primary); }
+        .kpi-critico { border-color: var(--status-ruim-text); }
+        .kpi-critico .desc { color: var(--status-ruim-text); }
+        .kpi-ram { border-color: var(--status-alerta-text); }
+        .kpi-ram .desc { color: var(--status-alerta-text); }
+        .kpi-seg { border-color: var(--text-dark); }
+
+        .graficos-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 25px; }
+        .chart-card { background: var(--card-bg); border-radius: 15px; padding: 25px; border: 1px solid rgba(255,255,255,0.5); box-shadow: 0 8px 32px rgba(31, 38, 135, 0.07); height: 380px; display: flex; flex-direction: column; align-items: center; }
+        .chart-card.large { grid-column: 1 / -1; height: 450px; } 
+        .chart-title { font-size: 1.05rem; color: var(--primary); font-weight: 600; margin-bottom: 15px; width: 100%; border-bottom: 2px solid rgba(0,69,124,0.1); padding-bottom: 10px;}
+        .chart-wrapper { position: relative; width: 100%; height: 100%; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="header-left">
+            <img src="/static/logoEmpresa.png" alt="Company Logo" class="logo">
+            <h1>Hardware Insight</h1>
+        </div>
+        <button class="btn-sync" onclick="forcarSincronizacao()">Sincronização Manual</button>
+    </header>
+
+    <div class="tabs-container" id="tabs-container">
+        <button class="tab-button active">Carregando...</button>
+    </div>
+
+   <div class="controls-bar" id="controls-bar">
+        <div class="control-group">
+            <label for="filtro-setor">🏢 Departamento:</label>
+            <select id="filtro-setor" onchange="aplicarFiltrosEOrdenacao()"><option value="all">Todos</option></select>
+        </div>
+        
+        <div class="control-group">
+            <label for="filtro-diagnostico">🩺 Diagnóstico Operacional:</label>
+            <select id="filtro-diagnostico" onchange="aplicarFiltrosEOrdenacao()">
+                <option value="all">Todos os Status</option>
+                <option value="critico">🚨 Crítico (Descarte Recomendado)</option>
+                <option value="upgrade">🛠️ Fila de Upgrade (Déficit de RAM)</option>
+                <option value="seguranca">🛡️ Risco de Segurança (SO Obsoleto)</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label for="ordenacao">↕️ Ordenação:</label>
+            <select id="ordenacao" onchange="aplicarFiltrosEOrdenacao()">
+                <option value="status">Prioridade de Ação (Gargalos)</option>
+                <option value="ram_asc">Capacidade de Memória (Crescente)</option>
+                <option value="nome_asc">Identificação (A-Z)</option>
+            </select>
+        </div>
+    </div>
+
+    <main>
+        <div id="loading" class="loading-container">⚡ Carregando infraestrutura de dados...</div>
+        <div id="error" class="error-message"></div>
+        
+        <div id="grid-computadores" class="grid-container"></div>
+
+        <div id="dashboard-executivo" class="executiva-wrapper">
+            
+            <div class="kpi-container">
+                <div class="kpi-card kpi-total">
+                    <h3>💻 Equipamentos Ativos</h3>
+                    <div class="valor" id="kpi-val-total">0</div>
+                    <div class="desc" style="color:var(--primary)">Parque em Operação</div>
+                </div>
+                <div class="kpi-card kpi-critico">
+                    <h3>🚨 Crítico (Descarte)</h3>
+                    <div class="valor" id="kpi-val-critico">0</div>
+                    <div class="desc">Processadores Obsoletos</div>
+                </div>
+                <div class="kpi-card kpi-ram">
+                    <h3>🛠️ Fila de Upgrade</h3>
+                    <div class="valor" id="kpi-val-ram">0</div>
+                    <div class="desc">Apto para expansão de RAM</div>
+                </div>
+                <div class="kpi-card kpi-seg">
+                    <h3>🛡️ Risco de Segurança</h3>
+                    <div class="valor" id="kpi-val-seg">0</div>
+                    <div class="desc">Sistemas sem suporte (Legacy)</div>
+                </div>
+            </div>
+
+            <div class="graficos-grid">
+                <div class="chart-card">
+                    <div class="chart-title">Saúde Operacional do Parque</div>
+                    <div class="chart-wrapper"><canvas id="chartSaude"></canvas></div>
+                </div>
+                <div class="chart-card">
+                    <div class="chart-title">Distribuição de Memória (RAM)</div>
+                    <div class="chart-wrapper"><canvas id="chartRAM"></canvas></div>
+                </div>
+                <div class="chart-card">
+                    <div class="chart-title">Sistemas Operacionais (S.O.)</div>
+                    <div class="chart-wrapper"><canvas id="chartSO"></canvas></div>
+                </div>
+                
+                <div class="chart-card large">
+                    <div class="chart-title">Depreciação e Ciclo de Vida do Hardware</div>
+                    <div class="chart-wrapper"><canvas id="chartIdade"></canvas></div>
+                </div>
+                <div class="chart-card large">
+                    <div class="chart-title">Mapeamento de Gargalos por Departamento</div>
+                    <div class="chart-wrapper"><canvas id="chartSetores"></canvas></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // --- CONFIGURAÇÕES GLOBAIS ---
+        const BASE_URL = `http://localhost:5000`;
+        let dadosOriginais = []; 
+        let statusAtivo = 'visao_executiva'; 
+        let graficosInstancias = {}; 
+
+        const els = {
+            loading: document.getElementById('loading'), 
+            error: document.getElementById('error'),
+            grid: document.getElementById('grid-computadores'),
+            executivo: document.getElementById('dashboard-executivo'),
+            controls: document.getElementById('controls-bar'), 
+            tabs: document.getElementById('tabs-container'),
+            filtroSetor: document.getElementById('filtro-setor'), 
+            ordenacao: document.getElementById('ordenacao'),
+            filtroDiagnostico: document.getElementById('filtro-diagnostico')
+        };
+
+        // --- INICIALIZAÇÃO ---
+        window.onload = () => carregarDados(false);
+
+        async function carregarDados(forcar = false) {
+            alterarVisibilidade(els.loading, true); 
+            alterarVisibilidade(els.error, false);
+            
+            els.grid.innerHTML = ''; 
+            els.executivo.style.display = 'none';
+            
+            const urlApi = forcar ? `${BASE_URL}/api/hardware?force=true` : `${BASE_URL}/api/hardware`;
+
+            try {
+                const response = await fetch(urlApi);
+                if (!response.ok) {
+                    throw new Error('Falha na comunicação com o servidor backend.');
+                }
+                
+                dadosOriginais = await response.json();
+                
+                gerarAbasDeStatus(dadosOriginais);
+                gerarFiltroSetores(dadosOriginais);
+                acionarAba(statusAtivo); 
+                
+            } catch (err) {
+                alterarVisibilidade(els.error, true); 
+                els.error.innerHTML = `⚠️ Erro de Integração.<br><strong>Detalhe:</strong> ${err.message}`;
+            } finally { 
+                alterarVisibilidade(els.loading, false); 
+            }
+        }
+
+        function forcarSincronizacao() { 
+            if (confirm("Deseja forçar uma nova sincronização com a API fonte?")) {
+                carregarDados(true);
+            }
+        }
+
+        // --- GERAÇÃO DE INTERFACE (ABAS E FILTROS) ---
+        function gerarAbasDeStatus(dados) {
+            const listaStatus = [...new Set(dados.map(pc => pc.status_glpi))].sort();
+            els.tabs.innerHTML = ''; 
+            
+            criarBotaoAba('📊 Visão Executiva', 'visao_executiva', true);
+            criarBotaoAba('🌐 Frota Completa', 'all');
+
+            listaStatus.forEach(status => {
+                let icon = '📦';
+                if (status.toLowerCase().includes('uso')) icon = '🖥️';
+                if (status.toLowerCase().includes('problema')) icon = '🛠️';
+                if (status.toLowerCase().includes('novo')) icon = '🆕';
+                if (status.toLowerCase().includes('estoque')) icon = '📥';
+                
+                let nomeLimpo = status.replace(/&#62;/g, ' > ').replace(/&gt;/g, ' > ');
+                criarBotaoAba(`${icon} ${nomeLimpo}`, status);
+            });
+        }
+
+        function criarBotaoAba(label, valorFiltro, isExecutiva = false) {
+            const btn = document.createElement('button');
+            btn.className = `tab-button ${isExecutiva ? 'tab-executiva' : ''}`;
+            btn.textContent = label; 
+            btn.dataset.valor = valorFiltro;
+            btn.onclick = () => acionarAba(valorFiltro);
+            els.tabs.appendChild(btn);
+        }
+
+        function acionarAba(valorAba) {
+            statusAtivo = valorAba;
+            
+            els.tabs.querySelectorAll('.tab-button').forEach(b => {
+                b.classList.remove('active'); 
+                if (b.dataset.valor === valorAba) {
+                    b.classList.add('active');
+                }
+            });
+
+            if (statusAtivo === 'visao_executiva') {
+                els.controls.style.display = 'none'; 
+                els.grid.style.display = 'none';
+                els.executivo.style.display = 'flex'; 
+                renderizarDashboardExecutivo();
+            } else {
+                els.controls.style.display = 'flex'; 
+                els.grid.style.display = 'grid';
+                els.executivo.style.display = 'none';
+                aplicarFiltrosEOrdenacao();
+            }
+        }
+
+        function gerarFiltroSetores(dados) {
+            const setores = [...new Set(dados.map(pc => pc.setor))].sort();
+            els.filtroSetor.innerHTML = '<option value="all">Todos os Departamentos</option>';
+            
+            setores.forEach(setor => { 
+                els.filtroSetor.innerHTML += `<option value="${setor}">${setor}</option>`; 
+            });
+        }
+
+        // --- MOTOR DE BUSCA E ORDENAÇÃO ---
+        function aplicarFiltrosEOrdenacao() {
+            let lista = [...dadosOriginais];
+            
+            // Filtro de Categoria
+            if (statusAtivo !== 'all') {
+                lista = lista.filter(pc => pc.status_glpi === statusAtivo);
+            }
+            
+            // Filtro de Departamento
+            if (els.filtroSetor.value !== 'all') {
+                lista = lista.filter(pc => pc.setor === els.filtroSetor.value);
+            }
+
+            // Filtro Matriz de Risco (Diagnóstico)
+            const diag = els.filtroDiagnostico.value;
+            if (diag === 'critico') {
+                lista = lista.filter(pc => pc.status_cpu === 'ruim');
+            } else if (diag === 'upgrade') {
+                lista = lista.filter(pc => pc.status_cpu === 'bom' && pc.status_ram === 'ruim');
+            } else if (diag === 'seguranca') {
+                lista = lista.filter(pc => pc.status_so === 'ruim');
+            }
+
+            // Ordenação de Dados
+            const crit = els.ordenacao.value;
+            if (crit === 'nome_asc') {
+                lista.sort((a, b) => a.nome.localeCompare(b.nome));
+            } else if (crit === 'ram_asc') {
+                lista.sort((a, b) => a.ram_gb - b.ram_gb);
+            } else if (crit === 'status') {
+                lista.sort((a, b) => a.status_geral.localeCompare(b.status_geral));
+            }
+
+            renderizarGrid(lista);
+        }
+
+        function renderizarGrid(dados) {
+            els.grid.innerHTML = ''; 
+            
+            if (dados.length === 0) { 
+                els.grid.innerHTML = '<div style="text-align:center; padding:30px; grid-column: 1/-1;">Nenhum registro atende aos critérios do filtro.</div>'; 
+                return; 
+            }
+            
+            dados.forEach(pc => {
+                let osIcon = pc.so.toLowerCase().includes('win') ? '🪟' : '🐧';
+                
+                els.grid.insertAdjacentHTML('beforeend', `
+                    <div class="card ${pc.status_geral}">
+                        <div class="card-sector">${pc.setor}</div>
+                        <div class="card-header">
+                            <div class="computer-name">${pc.nome}</div>
+                            <div class="user-contact">👤 ${pc.usuario}</div>
+                        </div>
+                        <div class="hardware-list">
+                            <div class="hardware-item ${getClasseStatus(pc.status_cpu)}">
+                                <div class="hardware-info"><span>🧠</span><span>${pc.cpu}</span></div>
+                                <span class="hardware-status">${pc.status_cpu}</span>
+                            </div>
+                            <div class="hardware-item ${getClasseStatus(pc.status_ram)}">
+                                <div class="hardware-info"><span>📟</span><span>${pc.ram_gb} GB RAM</span></div>
+                                <span class="hardware-status">${pc.status_ram}</span>
+                            </div>
+                            <div class="hardware-item ${getClasseStatus(pc.status_so)}">
+                                <div class="hardware-info"><span>${osIcon}</span><span>${pc.so}</span></div>
+                                <span class="hardware-status">${pc.status_so}</span>
+                            </div>
+                        </div>
+                    </div>
+                `);
+            });
+        }
+
+        // --- DASHBOARD EXECUTIVO E CHART.JS ---
+        function renderizarDashboardExecutivo() {
+            let totUso = 0, totCritico = 0, totUpgrade = 0, totSeguranca = 0;
+            let okCount = 0, alertaCount = 0;
+            
+            // Estruturas de Agrupamento
+            let setorGargalos = {}, setorSaudavel = {}, soCount = {};
+            let ramCount = { '4GB (Crítico)': 0, '8GB (Risco)': 0, '16GB (Ideal)': 0, '32GB+': 0 };
+            let idadeCount = { 'Fim de Ciclo (>5 Anos)': 0, 'Meia-Vida (3 a 5 Anos)': 0, 'Novo (Até 3 Anos)': 0 };
+
+            dadosOriginais.forEach(pc => {
+                // Filtro Operacional: Omitir equipamentos em estoque nas métricas
+                if (pc.status_glpi.toLowerCase().includes('estoque')) return;
+
+                totUso++;
+                if (pc.status_so === 'ruim') totSeguranca++;
+                if (pc.status_cpu === 'ruim') totCritico++; 
+                if (pc.status_cpu === 'bom' && pc.status_ram === 'ruim') totUpgrade++;
+
+                if (pc.status_geral === 'ok') okCount++; else alertaCount++;
+
+                // Agrupamento de Memória
+                if (pc.ram_gb < 7.5) ramCount['4GB (Crítico)']++;
+                else if (pc.ram_gb >= 7.5 && pc.ram_gb <= 11) ramCount['8GB (Risco)']++;
+                else if (pc.ram_gb >= 12 && pc.ram_gb <= 20) ramCount['16GB (Ideal)']++;
+                else ramCount['32GB+']++;
+
+                // Tratamento de nomenclatura de S.O.
+                let soName = pc.so.replace("Microsoft ", "").replace(" Professional", " Pro").replace(" Enterprise", " Ent");
+                soCount[soName] = (soCount[soName] || 0) + 1;
+
+                // Agrupamento por Idade Estimada do Hardware
+                let cpuStr = pc.cpu.toLowerCase();
+                let idade = 'Meia-Vida (3 a 5 Anos)'; 
+                if (pc.status_cpu === 'ruim') {
+                    idade = 'Fim de Ciclo (>5 Anos)'; 
+                } else if (cpuStr.match(/1[01234]th gen/) || cpuStr.match(/i[3579]-1[01234]/)) {
+                    idade = 'Novo (Até 3 Anos)'; 
+                }
+                idadeCount[idade]++;
+
+                // Distribuição de Saúde por Departamento
+                if (pc.status_geral === 'alerta') { 
+                    setorGargalos[pc.setor] = (setorGargalos[pc.setor] || 0) + 1; 
+                    setorSaudavel[pc.setor] = setorSaudavel[pc.setor] || 0; 
+                } else {
+                    setorSaudavel[pc.setor] = (setorSaudavel[pc.setor] || 0) + 1;
+                    setorGargalos[pc.setor] = setorGargalos[pc.setor] || 0; 
+                }
+            });
+
+            // Atualização dos Cards Superiores
+            document.getElementById('kpi-val-total').innerText = totUso;
+            document.getElementById('kpi-val-critico').innerText = totCritico;
+            document.getElementById('kpi-val-ram').innerText = totUpgrade;
+            document.getElementById('kpi-val-seg').innerText = totSeguranca;
+
+            const corAzul = '#00457C', corCiano = '#00A3E0', corVerde = '#28A745', corVermelho = '#DC3545', corLaranja = '#F39C12';
+            
+            // Função Helper para recriar gráficos sem sobreposição
+            function criarGrafico(id, config) {
+                if (graficosInstancias[id]) {
+                    graficosInstancias[id].destroy();
+                }
+                graficosInstancias[id] = new Chart(document.getElementById(id), config);
+            }
+
+            criarGrafico('chartSaude', { 
+                type: 'doughnut', 
+                data: { 
+                    labels: ['Operacional (OK)', 'Intervenção Necessária'], 
+                    datasets: [{ data: [okCount, alertaCount], backgroundColor: [corVerde, corVermelho], borderWidth: 0 }] 
+                }, 
+                options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+            });
+            
+            criarGrafico('chartRAM', { 
+                type: 'doughnut', 
+                data: { 
+                    labels: Object.keys(ramCount), 
+                    datasets: [{ data: Object.values(ramCount), backgroundColor: [corVermelho, corLaranja, corVerde, corCiano], borderWidth: 1, borderColor:'#fff' }] 
+                }, 
+                options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+            });
+            
+            let soLabels = Object.keys(soCount).sort((a,b) => soCount[b] - soCount[a]);
+            criarGrafico('chartSO', { 
+                type: 'pie', 
+                data: { 
+                    labels: soLabels, 
+                    datasets: [{ 
+                        data: soLabels.map(s => soCount[s]), 
+                        backgroundColor: soLabels.map(so => so.includes('10') ? corVermelho : corCiano), 
+                        borderWidth: 1, 
+                        borderColor:'#fff' 
+                    }] 
+                }, 
+                options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+            });
+            
+            criarGrafico('chartIdade', { 
+                type: 'bar', 
+                data: { 
+                    labels: ['Novo (Até 3 Anos)', 'Meia-Vida (3 a 5 Anos)', 'Fim de Ciclo (>5 Anos)'], 
+                    datasets: [{ 
+                        label: 'Volume de Equipamentos', 
+                        data: [idadeCount['Novo (Até 3 Anos)'], idadeCount['Meia-Vida (3 a 5 Anos)'], idadeCount['Fim de Ciclo (>5 Anos)']], 
+                        backgroundColor: [corCiano, corLaranja, corVermelho] 
+                    }] 
+                }, 
+                options: { maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+
+            // Gráfico Empilhado (Saudável vs Gargalo) ordenado por severidade
+            let setLabels = Object.keys(setorGargalos).sort((a,b) => setorGargalos[b] - setorGargalos[a]).slice(0, 10);
+            
+            criarGrafico('chartSetores', { 
+                type: 'bar', 
+                data: { 
+                    labels: setLabels, 
+                    datasets: [
+                        { label: 'Déficit de Hardware', data: setLabels.map(s => setorGargalos[s]), backgroundColor: corVermelho },
+                        { label: 'Hardware Adequado', data: setLabels.map(s => setorSaudavel[s]), backgroundColor: corVerde }
+                    ] 
+                }, 
+                options: { 
+                    indexAxis: 'y', 
+                    maintainAspectRatio: false, 
+                    scales: {
+                        x: { stacked: true },
+                        y: { stacked: true }  
+                    },
+                    plugins: { legend: { position: 'bottom' } } 
+                }
+            });
+        }
+
+        const alterarVisibilidade = (el, mostrar) => el.style.display = mostrar ? 'block' : 'none';
+        const getClasseStatus = (status) => status === 'bom' ? 'st-bom' : 'st-ruim';
+    </script>
+</body>
+</html>
